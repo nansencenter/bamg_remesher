@@ -21,6 +21,57 @@ struct MeshData {
     std::vector<double> coordY;
 };
 
+// Structure to hold BAMG remeshing options
+struct BamgOptsData {
+    int crack;
+    double anisomax;
+    double coeff;
+    double cutoff;
+    double errg;
+    double gradation;
+    int hessiantype;
+    double hmin;
+    double hmax;
+    int keepvertices;
+    int maxcornerangle;
+    double maxnbv;
+    int maxsubdiv;
+    int metrictype;
+    int nbjacobi;
+    int nbsmooth;
+    double omega;
+    double power;
+    int splitcorners;
+    int geometricalmetric;
+    bool random;
+    int verbose;
+    
+    // Default constructor with default values
+    BamgOptsData() :
+        crack(0),
+        anisomax(1e30),
+        coeff(1.0),
+        cutoff(1e-5),
+        errg(0.1),
+        gradation(1.5),
+        hessiantype(0),
+        hmin(0.06),
+        hmax(0.08),
+        keepvertices(1),
+        maxcornerangle(10),
+        maxnbv(1e7),
+        maxsubdiv(10),
+        metrictype(0),
+        nbjacobi(1),
+        nbsmooth(3),
+        omega(1.8),
+        power(1.0),
+        splitcorners(1),
+        geometricalmetric(0),
+        random(true),
+        verbose(0) {}
+};
+
 // Structure to hold BAMG objects
 struct BamgObjects {
     BamgOpts* bamgopts_inp;
@@ -35,11 +86,7 @@ struct BamgObjects {
 // Function to create initial mesh
 inline BamgObjects createInitialMesh(const MeshData& meshData) {
     BamgObjects bamgObjs;
-    
-    std::cout << "Mesh - created\n";
-    
-    std::cout << "Create mesh\n";
-    
+
     // Create mesh object
     bamgObjs.mesh = new bamg::Mesh(const_cast<int*>(&meshData.indexTr[0]), 
                                    const_cast<double*>(&meshData.coordX[0]), 
@@ -55,57 +102,55 @@ inline BamgObjects createInitialMesh(const MeshData& meshData) {
     // Write geometry and mesh
     bamgObjs.mesh->Gh.WriteGeometry(bamgObjs.bamggeom_inp, bamgObjs.bamgopts_inp);
     bamgObjs.mesh->WriteMesh(bamgObjs.bamgmesh_inp, bamgObjs.bamgopts_inp);
-    
-    std::cout << "Mesh - created\n";
-    
     return bamgObjs;
 }
 
-// Function to perform remeshing with Bamgx
-inline void performRemeshing(BamgObjects& bamgObjs) {
-    std::cout << "Remeshing\n";
-    
+// Function to perform remeshing with Bamgx (custom options)
+inline void performRemeshing(BamgObjects& bamgObjs, const BamgOptsData& optsData) {
     // Create output objects
     bamgObjs.bamggeom_out = new BamgGeom();
     bamgObjs.bamgmesh_out = new BamgMesh();
     bamgObjs.bamgopt = new BamgOpts();
     
-    // Set remeshing parameters
-    bamgObjs.bamgopt->Crack             = 0;
-    bamgObjs.bamgopt->anisomax          = 1e30;
-    bamgObjs.bamgopt->coeff             = 1;
-    bamgObjs.bamgopt->cutoff            = 1e-5;
-    //bamgObjs.bamgopt->err               = 0.01;
-    bamgObjs.bamgopt->errg              = 0.1;
+    // Set remeshing parameters from optsData
+    bamgObjs.bamgopt->Crack             = optsData.crack;
+    bamgObjs.bamgopt->anisomax          = optsData.anisomax;
+    bamgObjs.bamgopt->coeff             = optsData.coeff;
+    bamgObjs.bamgopt->cutoff            = optsData.cutoff;
+    bamgObjs.bamgopt->errg              = optsData.errg;
     bamgObjs.bamgopt->field             = NULL;
-    bamgObjs.bamgopt->gradation         = 1.5;
-    bamgObjs.bamgopt->Hessiantype       = 0;
-    bamgObjs.bamgopt->hmin              = 0.06;
-    bamgObjs.bamgopt->hmax              = 0.08;
+    bamgObjs.bamgopt->gradation         = optsData.gradation;
+    bamgObjs.bamgopt->Hessiantype       = optsData.hessiantype;
+    bamgObjs.bamgopt->hmin              = optsData.hmin;
+    bamgObjs.bamgopt->hmax              = optsData.hmax;
     bamgObjs.bamgopt->hminVertices      = NULL;
     bamgObjs.bamgopt->hmaxVertices      = NULL;
     bamgObjs.bamgopt->hVertices         = NULL;
-    bamgObjs.bamgopt->KeepVertices      = 1;
-    bamgObjs.bamgopt->MaxCornerAngle    = 10;
-    bamgObjs.bamgopt->maxnbv            = 1e7;
-    bamgObjs.bamgopt->maxsubdiv         = 10;
+    bamgObjs.bamgopt->KeepVertices      = optsData.keepvertices;
+    bamgObjs.bamgopt->MaxCornerAngle    = optsData.maxcornerangle;
+    bamgObjs.bamgopt->maxnbv            = optsData.maxnbv;
+    bamgObjs.bamgopt->maxsubdiv         = optsData.maxsubdiv;
     bamgObjs.bamgopt->metric            = NULL;
-    bamgObjs.bamgopt->Metrictype        = 0;
-    bamgObjs.bamgopt->nbjacobi          = 1;
-    bamgObjs.bamgopt->nbsmooth          = 3;
-    bamgObjs.bamgopt->omega             = 1.8;
-    bamgObjs.bamgopt->power             = 1.;
-    bamgObjs.bamgopt->splitcorners      = 1; //the Devil!  Changed to 0, original 1 Phil
-    bamgObjs.bamgopt->geometricalmetric = 0;
-    bamgObjs.bamgopt->random            = true;
-    bamgObjs.bamgopt->verbose           = 0;//vm["debugging.bamg_verbose"].as<int>();
-    
+    bamgObjs.bamgopt->Metrictype        = optsData.metrictype;
+    bamgObjs.bamgopt->nbjacobi          = optsData.nbjacobi;
+    bamgObjs.bamgopt->nbsmooth          = optsData.nbsmooth;
+    bamgObjs.bamgopt->omega             = optsData.omega;
+    bamgObjs.bamgopt->power             = optsData.power;
+    bamgObjs.bamgopt->splitcorners      = optsData.splitcorners;
+    bamgObjs.bamgopt->geometricalmetric = optsData.geometricalmetric;
+    bamgObjs.bamgopt->random            = optsData.random;
+    bamgObjs.bamgopt->verbose           = optsData.verbose;
+
     // Check options and run remeshing
     bamgObjs.bamgopt->Check();
     Bamgx(bamgObjs.bamgmesh_out, bamgObjs.bamggeom_out, 
           bamgObjs.bamgmesh_inp, bamgObjs.bamggeom_inp, bamgObjs.bamgopt);
-    
-    std::cout << "Remeshing - done\n";
+}
+
+// Function to perform remeshing with Bamgx (default options)
+inline void performRemeshing(BamgObjects& bamgObjs) {
+    BamgOptsData defaultOpts;
+    performRemeshing(bamgObjs, defaultOpts);
 }
 
 // Function to convert BAMG objects back to MeshData
@@ -137,10 +182,10 @@ inline MeshData convertBamgObjectsToMeshData(const BamgObjects& bamgObjs) {
     return meshData;
 }
 
-// Combined function that does everything
-inline MeshData initAndRemesh(const MeshData& meshData) {
+// Combined function that does everything (custom options)
+inline MeshData initAndRemesh(const MeshData& meshData, const BamgOptsData& optsData) {
     BamgObjects bamgObjs = createInitialMesh(meshData);
-    performRemeshing(bamgObjs);
+    performRemeshing(bamgObjs, optsData);
     MeshData meshDataOut = convertBamgObjectsToMeshData(bamgObjs);
 
     // Cleanup (optional - could add destructor to BamgObjects)
@@ -153,6 +198,12 @@ inline MeshData initAndRemesh(const MeshData& meshData) {
     delete bamgObjs.bamgopt;
 
     return meshDataOut;
+}
+
+// Combined function that does everything (default options)
+inline MeshData initAndRemesh(const MeshData& meshData) {
+    BamgOptsData defaultOpts;
+    return initAndRemesh(meshData, defaultOpts);
 }
 
 #endif // BAMG_INTERFACE_H
