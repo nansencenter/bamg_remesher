@@ -19,8 +19,6 @@ struct MeshData {
     std::vector<int> indexTr;
     std::vector<double> coordX;
     std::vector<double> coordY;
-    int number_of_elements;
-    int number_of_nodes;
 };
 
 // Structure to hold BAMG objects
@@ -115,22 +113,22 @@ inline MeshData convertBamgObjectsToMeshData(const BamgObjects& bamgObjs) {
     MeshData meshData;
     
     // Get sizes from output mesh
-    meshData.number_of_nodes = bamgObjs.bamgmesh_out->VerticesSize[0];
-    meshData.number_of_elements = bamgObjs.bamgmesh_out->TrianglesSize[0];
+    int number_of_nodes = bamgObjs.bamgmesh_out->VerticesSize[0];
+    int number_of_elements = bamgObjs.bamgmesh_out->TrianglesSize[0];
     
     // Resize vectors
-    meshData.coordX.resize(meshData.number_of_nodes);
-    meshData.coordY.resize(meshData.number_of_nodes);
-    meshData.indexTr.resize(meshData.number_of_elements * 3);
+    meshData.coordX.resize(number_of_nodes);
+    meshData.coordY.resize(number_of_nodes);
+    meshData.indexTr.resize(number_of_elements * 3);
     
     // Copy coordinates
-    for (int i = 0; i < meshData.number_of_nodes; ++i) {
+    for (int i = 0; i < number_of_nodes; ++i) {
         meshData.coordX[i] = bamgObjs.bamgmesh_out->Vertices[3*i+0];
         meshData.coordY[i] = bamgObjs.bamgmesh_out->Vertices[3*i+1];
     }
     
     // Copy triangles
-    for (int tr = 0; tr < meshData.number_of_elements; ++tr) {
+    for (int tr = 0; tr < number_of_elements; ++tr) {
         meshData.indexTr[3*tr+0] = bamgObjs.bamgmesh_out->Triangles[4*tr+0];
         meshData.indexTr[3*tr+1] = bamgObjs.bamgmesh_out->Triangles[4*tr+1];
         meshData.indexTr[3*tr+2] = bamgObjs.bamgmesh_out->Triangles[4*tr+2];

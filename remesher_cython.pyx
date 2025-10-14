@@ -14,8 +14,6 @@ cdef extern from "bamg_interface.h":
         vector[int] indexTr
         vector[double] coordX
         vector[double] coordY
-        int number_of_elements
-        int number_of_nodes
     
     MeshData initAndRemesh(const MeshData& meshData) except +
 
@@ -67,15 +65,12 @@ def py_init_and_remesh(cnp.ndarray[int, ndim=1] triangles,
     for i in range(y_contig.shape[0]):
         input_mesh.coordY[i] = y_contig[i]
     
-    input_mesh.number_of_elements = tri_contig.shape[0] // 3
-    input_mesh.number_of_nodes = x_contig.shape[0]
-    
     # Call the C++ function
     cdef MeshData output_mesh = initAndRemesh(input_mesh)
     
     # Convert output back to numpy arrays
-    cdef int num_triangles = output_mesh.number_of_elements
-    cdef int num_nodes = output_mesh.number_of_nodes
+    cdef int num_triangles = output_mesh.indexTr.size() // 3
+    cdef int num_nodes = output_mesh.coordX.size()
     
     # Create output numpy arrays
     output_triangles = np.zeros(num_triangles * 3, dtype=np.int32)
