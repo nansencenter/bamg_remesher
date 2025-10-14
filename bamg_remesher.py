@@ -10,7 +10,7 @@ from typing import Dict, Tuple, Union, Optional
 
 try:
     # Import the compiled Cython extension
-    from remesher_cython import py_init_and_remesh, py_init_and_remesh_2d
+    from remesher_cython import py_init_and_remesh
     _EXTENSION_AVAILABLE = True
 except ImportError as e:
     print(f"Warning: Cython extension not available: {e}")
@@ -194,32 +194,6 @@ class BamgRemesher:
         if x_coords.ndim != 1:
             raise ValueError("x_coords and y_coords must be 1D arrays")
         
-        # Convert BamgOpts to dictionary for Cython
-        opts_dict = {
-            'crack': opts.crack,
-            'anisomax': opts.anisomax,
-            'coeff': opts.coeff,
-            'cutoff': opts.cutoff,
-            'errg': opts.errg,
-            'gradation': opts.gradation,
-            'hessiantype': opts.hessiantype,
-            'hmin': opts.hmin,
-            'hmax': opts.hmax,
-            'keepvertices': opts.keepvertices,
-            'maxcornerangle': opts.maxcornerangle,
-            'maxnbv': opts.maxnbv,
-            'maxsubdiv': opts.maxsubdiv,
-            'metrictype': opts.metrictype,
-            'nbjacobi': opts.nbjacobi,
-            'nbsmooth': opts.nbsmooth,
-            'omega': opts.omega,
-            'power': opts.power,
-            'splitcorners': opts.splitcorners,
-            'geometricalmetric': opts.geometricalmetric,
-            'random': opts.random,
-            'verbose': opts.verbose
-        }
-        
         # Handle different triangle array formats
-        return py_init_and_remesh_2d(triangles, x_coords, y_coords, opts_dict)
+        return py_init_and_remesh(triangles, x_coords, y_coords, opts)
     

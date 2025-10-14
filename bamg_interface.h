@@ -45,31 +45,6 @@ struct BamgOptsData {
     int geometricalmetric;
     bool random;
     int verbose;
-    
-    // Default constructor with default values
-    BamgOptsData() :
-        crack(0),
-        anisomax(1e30),
-        coeff(1.0),
-        cutoff(1e-5),
-        errg(0.1),
-        gradation(1.5),
-        hessiantype(0),
-        hmin(0.06),
-        hmax(0.08),
-        keepvertices(1),
-        maxcornerangle(10),
-        maxnbv(1e7),
-        maxsubdiv(10),
-        metrictype(0),
-        nbjacobi(1),
-        nbsmooth(3),
-        omega(1.8),
-        power(1.0),
-        splitcorners(1),
-        geometricalmetric(0),
-        random(true),
-        verbose(0) {}
 };
 
 // Structure to hold BAMG objects
@@ -140,17 +115,9 @@ inline void performRemeshing(BamgObjects& bamgObjs, const BamgOptsData& optsData
     bamgObjs.bamgopt->geometricalmetric = optsData.geometricalmetric;
     bamgObjs.bamgopt->random            = optsData.random;
     bamgObjs.bamgopt->verbose           = optsData.verbose;
-
-    // Check options and run remeshing
     bamgObjs.bamgopt->Check();
     Bamgx(bamgObjs.bamgmesh_out, bamgObjs.bamggeom_out, 
           bamgObjs.bamgmesh_inp, bamgObjs.bamggeom_inp, bamgObjs.bamgopt);
-}
-
-// Function to perform remeshing with Bamgx (default options)
-inline void performRemeshing(BamgObjects& bamgObjs) {
-    BamgOptsData defaultOpts;
-    performRemeshing(bamgObjs, defaultOpts);
 }
 
 // Function to convert BAMG objects back to MeshData
@@ -198,12 +165,6 @@ inline MeshData initAndRemesh(const MeshData& meshData, const BamgOptsData& opts
     delete bamgObjs.bamgopt;
 
     return meshDataOut;
-}
-
-// Combined function that does everything (default options)
-inline MeshData initAndRemesh(const MeshData& meshData) {
-    BamgOptsData defaultOpts;
-    return initAndRemesh(meshData, defaultOpts);
 }
 
 #endif // BAMG_INTERFACE_H
