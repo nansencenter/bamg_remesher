@@ -8,141 +8,209 @@
 
 #include <iostream>
 #include <fstream>
+#include <vector>
 #include <Bamgx.h>
 
 // ----------------------------------------------------------------------------------------
-//! Main.cpp: launches the model run by calling the FiniteElement::run() function
-int main(int argc, char** argv )
-{
-    
-    BamgOpts *bamgopt = new BamgOpts();
+//! Main.cpp: Example of using BAMG as a library
+// ----------------------------------------------------------------------------------------
 
-    bamgopt->Crack             = 0;
-    bamgopt->anisomax          = 1e30;
-    bamgopt->coeff             = 1;
-    bamgopt->cutoff            = 1e-5;
-    //bamgopt->err               = 0.01;
-    bamgopt->errg              = 0.1;
-    bamgopt->field             = NULL;
-    bamgopt->gradation         = 1.5;
-    bamgopt->Hessiantype       = 0;
-    bamgopt->hmin              = 1e-100;
-    bamgopt->hmax              = 1e100;
-    bamgopt->hminVertices      = NULL;
-    bamgopt->hmaxVertices      = NULL;
-    bamgopt->hVertices         = NULL;
-    bamgopt->KeepVertices      = 1;
-    bamgopt->MaxCornerAngle    = 10;
-    bamgopt->maxnbv            = 1e7;
-    bamgopt->maxsubdiv         = 10;
-    bamgopt->metric            = NULL;
-    bamgopt->Metrictype        = 0;
-    bamgopt->nbjacobi          = 1;
-    bamgopt->nbsmooth          = 3;
-    bamgopt->omega             = 1.8;
-    bamgopt->power             = 1.;
-    bamgopt->splitcorners      = 1; //the Devil!  Changed to 0, original 1 Phil
-    bamgopt->geometricalmetric = 0;
-    bamgopt->random            = true;
-    bamgopt->verbose           = 0;//vm["debugging.bamg_verbose"].as<int>();
-    bamgopt->Check();
-
-    BamgOpts* bamgopts = new BamgOpts();
-    BamgGeom* bamggeom = new BamgGeom();
-    BamgMesh* bamgmesh = new BamgMesh();
-
-    BamgGeom* bamggeom_root = new BamgGeom();
-    BamgMesh* bamgmesh_root = new BamgMesh();
-
-    BamgOpts* bamgopt_previous = new BamgOpts();
-    BamgGeom* bamggeom_previous = new BamgGeom();
-    BamgMesh* bamgmesh_previous = new BamgMesh();
-
-    std::vector<int>   indexTr;
+// Structure to hold mesh data
+struct MeshData {
+    std::vector<int> indexTr;
     std::vector<double> coordX;
     std::vector<double> coordY;
-
-    std::ifstream txt_file("elements.txt");
     int number_of_elements;
-    txt_file >> number_of_elements;
-    indexTr.resize(number_of_elements);
-    for (int i = 0; i < number_of_elements; ++i) {
-        txt_file >> indexTr[i];
+    int number_of_nodes;
+};
+
+// Structure to hold BAMG objects
+struct BamgObjects {
+    BamgOpts* bamgopts_inp;
+    BamgGeom* bamggeom_inp;
+    BamgMesh* bamgmesh_inp;
+    BamgGeom* bamggeom_out;
+    BamgMesh* bamgmesh_out;
+    BamgOpts* bamgopt;
+    bamg::Mesh* mesh;
+};
+
+// Function prototypes
+MeshData readTextFiles();
+BamgObjects createInitialMesh(const MeshData& meshData);
+void performRemeshing(BamgObjects& bamgObjs);
+void writeTextFiles(const BamgObjects& bamgObjs);
+// Function 1: Read text files
+MeshData readTextFiles() {
+    MeshData meshData;
+    
+    std::cout << "Start reading\n";
+    
+    // Read triangle indices
+    std::ifstream txt_file("mesh0t.txt");
+    txt_file >> meshData.number_of_elements;
+    meshData.indexTr.resize(meshData.number_of_elements);
+    for (int i = 0; i < meshData.number_of_elements; ++i) {
+        txt_file >> meshData.indexTr[i];
     }
     txt_file.close();
 
-    txt_file.open("Nodes_x.txt");
+    // Read X coordinates
+    txt_file.open("mesh0x.txt");
     int number_of_nodes_x;
     txt_file >> number_of_nodes_x;
-    coordX.resize(number_of_nodes_x);
+    meshData.coordX.resize(number_of_nodes_x);
     for (int i = 0; i < number_of_nodes_x; ++i) {
-        txt_file >> coordX[i];
+        txt_file >> meshData.coordX[i];
     }
     txt_file.close();
 
-    txt_file.open("Nodes_y.txt");
+    // Read Y coordinates
+    txt_file.open("mesh0y.txt");
     int number_of_nodes_y;
     txt_file >> number_of_nodes_y;
-    coordY.resize(number_of_nodes_y);
+    meshData.coordY.resize(number_of_nodes_y);
     for (int i = 0; i < number_of_nodes_y; ++i) {
-        txt_file >> coordY[i];
+        txt_file >> meshData.coordY[i];
     }
     txt_file.close();
-    std::cout << "After Reading \n";
+    
+    meshData.number_of_nodes = meshData.coordX.size();
+    std::cout << "Reading - done\n";
+    
+    return meshData;
+}
 
-    bamg::Mesh Th(&indexTr[0], &coordX[0], &coordY[0], coordX.size(), indexTr.size()/3);
-    std::cout << "After Mesh Th \n";
+// Function 2: Create initial mesh
+BamgObjects createInitialMesh(const MeshData& meshData) {
+    BamgObjects bamgObjs;
+    
+    std::cout << "Create mesh\n";
+    
+    // Create mesh object
+    bamgObjs.mesh = new bamg::Mesh(const_cast<int*>(&meshData.indexTr[0]), 
+                                   const_cast<double*>(&meshData.coordX[0]), 
+                                   const_cast<double*>(&meshData.coordY[0]), 
+                                   meshData.coordX.size(), 
+                                   meshData.indexTr.size()/3);
+    
+    // Create BAMG objects
+    bamgObjs.bamgopts_inp = new BamgOpts();
+    bamgObjs.bamggeom_inp = new BamgGeom();
+    bamgObjs.bamgmesh_inp = new BamgMesh();
+    
+    // Write geometry and mesh
+    bamgObjs.mesh->Gh.WriteGeometry(bamgObjs.bamggeom_inp, bamgObjs.bamgopts_inp);
+    bamgObjs.mesh->WriteMesh(bamgObjs.bamgmesh_inp, bamgObjs.bamgopts_inp);
+    
+    std::cout << "Mesh - created\n";
+    
+    return bamgObjs;
+}
 
-    Th.Gh.WriteGeometry(bamggeom_root, bamgopts);
-    std::cout << "After WriteGeometry\n";
+// Function 3: Perform remeshing with Bamgx
+void performRemeshing(BamgObjects& bamgObjs) {
+    std::cout << "Remeshing\n";
+    
+    // Create output objects
+    bamgObjs.bamggeom_out = new BamgGeom();
+    bamgObjs.bamgmesh_out = new BamgMesh();
+    bamgObjs.bamgopt = new BamgOpts();
+    
+    // Set remeshing parameters
+    bamgObjs.bamgopt->Crack             = 0;
+    bamgObjs.bamgopt->anisomax          = 1e30;
+    bamgObjs.bamgopt->coeff             = 1;
+    bamgObjs.bamgopt->cutoff            = 1e-5;
+    //bamgObjs.bamgopt->err               = 0.01;
+    bamgObjs.bamgopt->errg              = 0.1;
+    bamgObjs.bamgopt->field             = NULL;
+    bamgObjs.bamgopt->gradation         = 1.5;
+    bamgObjs.bamgopt->Hessiantype       = 0;
+    bamgObjs.bamgopt->hmin              = 0.06;
+    bamgObjs.bamgopt->hmax              = 0.08;
+    bamgObjs.bamgopt->hminVertices      = NULL;
+    bamgObjs.bamgopt->hmaxVertices      = NULL;
+    bamgObjs.bamgopt->hVertices         = NULL;
+    bamgObjs.bamgopt->KeepVertices      = 1;
+    bamgObjs.bamgopt->MaxCornerAngle    = 10;
+    bamgObjs.bamgopt->maxnbv            = 1e7;
+    bamgObjs.bamgopt->maxsubdiv         = 10;
+    bamgObjs.bamgopt->metric            = NULL;
+    bamgObjs.bamgopt->Metrictype        = 0;
+    bamgObjs.bamgopt->nbjacobi          = 1;
+    bamgObjs.bamgopt->nbsmooth          = 3;
+    bamgObjs.bamgopt->omega             = 1.8;
+    bamgObjs.bamgopt->power             = 1.;
+    bamgObjs.bamgopt->splitcorners      = 1; //the Devil!  Changed to 0, original 1 Phil
+    bamgObjs.bamgopt->geometricalmetric = 0;
+    bamgObjs.bamgopt->random            = true;
+    bamgObjs.bamgopt->verbose           = 0;//vm["debugging.bamg_verbose"].as<int>();
+    
+    // Check options and run remeshing
+    bamgObjs.bamgopt->Check();
+    Bamgx(bamgObjs.bamgmesh_out, bamgObjs.bamggeom_out, 
+          bamgObjs.bamgmesh_inp, bamgObjs.bamggeom_inp, bamgObjs.bamgopt);
+    
+    std::cout << "Remeshing - done\n";
+}
 
-    Th.WriteMesh(bamgmesh_root, bamgopts);
-    std::cout << "After WriteMesh\n";
-
-    delete bamgopt_previous;
-    delete bamggeom_previous;
-    delete bamgmesh_previous;
-
-    bamgopt_previous = new BamgOpts();
-    bamggeom_previous = new BamgGeom();
-    bamgmesh_previous = new BamgMesh();
-
-    *bamgmesh_previous = *bamgmesh_root;
-    *bamggeom_previous = *bamggeom_root;
-    *bamgopt_previous = *bamgopt;
-    std::cout << "After bamgopt_previous\n";
-
-    bamgopt->hmin = 20000.;
-    bamgopt->hmax = 30000.;
-    std::cout << "After bamgopt->hmin\n";
-
-    Bamgx(bamgmesh_root,bamggeom_root,bamgmesh_previous,bamggeom_previous,bamgopt);
-    std::cout << "Upper BAMGMESH done\n";
-
-        std::ofstream elements_out("coords_x_new.txt");
-    elements_out << bamgmesh_root->VerticesSize[0] << "\n";
-    for (int i = 0; i < bamgmesh_root->VerticesSize[0]; ++i) {
-        elements_out << bamgmesh_root->Vertices[3*i+0] << "\n";
+// Function 4: Write text files
+void writeTextFiles(const BamgObjects& bamgObjs) {
+    std::cout << "Write files\n";
+    
+    // Write X coordinates
+    std::ofstream elements_out("mesh1x.txt");
+    elements_out << bamgObjs.bamgmesh_out->VerticesSize[0] << "\n";
+    for (int i = 0; i < bamgObjs.bamgmesh_out->VerticesSize[0]; ++i) {
+        elements_out << bamgObjs.bamgmesh_out->Vertices[3*i+0] << "\n";
     }
     elements_out.close();
 
-    elements_out.open("coords_y_new.txt");
-    elements_out << bamgmesh_root->VerticesSize[0] << "\n";
-    for (int i = 0; i < bamgmesh_root->VerticesSize[0]; ++i) {
-        elements_out << bamgmesh_root->Vertices[3*i+1] << "\n";
+    // Write Y coordinates
+    elements_out.open("mesh1y.txt");
+    elements_out << bamgObjs.bamgmesh_out->VerticesSize[0] << "\n";
+    for (int i = 0; i < bamgObjs.bamgmesh_out->VerticesSize[0]; ++i) {
+        elements_out << bamgObjs.bamgmesh_out->Vertices[3*i+1] << "\n";
     }
     elements_out.close();
-    std::cout << "y_coords done\n";
 
-    elements_out.open("elements_new.txt");
-    elements_out << bamgmesh_root->TrianglesSize[0] << "\n";
-    for (int tr=0; tr<bamgmesh_root->TrianglesSize[0]; ++tr)
+    // Write triangle elements
+    elements_out.open("mesh1t.txt");
+    elements_out << bamgObjs.bamgmesh_out->TrianglesSize[0] << "\n";
+    for (int tr=0; tr<bamgObjs.bamgmesh_out->TrianglesSize[0]; ++tr)
     {
-        elements_out << bamgmesh_root->Triangles[4*tr+0] << "\n"
-                     << bamgmesh_root->Triangles[4*tr+1] << "\n"
-                     << bamgmesh_root->Triangles[4*tr+2] << "\n";
+        elements_out << bamgObjs.bamgmesh_out->Triangles[4*tr+0] << "\n"
+                     << bamgObjs.bamgmesh_out->Triangles[4*tr+1] << "\n"
+                     << bamgObjs.bamgmesh_out->Triangles[4*tr+2] << "\n";
     }
     elements_out.close();
-    std::cout << "elements done\n";
+    
+    std::cout << "Writing - done\n";
+}
 
+// Main function - orchestrates the four operations
+int main(int argc, char** argv) {
+    // 1. Read text files
+    MeshData meshData = readTextFiles();
+    
+    // 2. Create initial mesh
+    BamgObjects bamgObjs = createInitialMesh(meshData);
+    
+    // 3. Perform remeshing
+    performRemeshing(bamgObjs);
+    
+    // 4. Write text files
+    writeTextFiles(bamgObjs);
+    
+    // Cleanup (optional - could add destructor to BamgObjects)
+    delete bamgObjs.mesh;
+    delete bamgObjs.bamgopts_inp;
+    delete bamgObjs.bamggeom_inp;
+    delete bamgObjs.bamgmesh_inp;
+    delete bamgObjs.bamggeom_out;
+    delete bamgObjs.bamgmesh_out;
+    delete bamgObjs.bamgopt;
+    
+    return 0;
 }//main

@@ -42,12 +42,6 @@ int InterpFromMeshToMesh2dx_apply(double** pdata_interp,
     /*Initialize output*/
     data_interp=xNew<double>(N_interp*N_data);
 
-    /*Loop over output nodes*/
-#ifndef BAMG_NO_OMP
-    int thread_id;
-    int max_threads = omp_get_max_threads(); /*8 by default on MACOSX (2,5 GHz Intel Core i7)*/
-#pragma omp parallel for num_threads(max_threads) private(thread_id)
-#endif
     for (int i=0; i < N_interp; ++i)
     {
         if (M_data==nods_data)

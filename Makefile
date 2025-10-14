@@ -1,70 +1,103 @@
-# Makefile for remesher project
+# Main Remesher Project Makefile
+# Builds the bamg library and links the main executable
 
-# Compiler and flags
-CXX = mpicxx
-CXXFLAGS = -O3 -pthread -fPIC -fopenmp -std=c++14 -ftemplate-depth-256 -Wno-inline -DHAVE_CONFIG_H -D_MULTITHREADING_
-INCLUDES = -Ibamg/include
-LDFLAGS = -Lbamg/lib -lbamg -Wl,-rpath,$(shell pwd)/bamg/lib
+# Compiler settings
+CXX = g++
+CXXFLAGS = -std=c++14 -O3 -fPIC
 
-# Source and object files
-SOURCES = main.cpp
-OBJECTS = main.o
-TARGET = remesher
-
-# Bamg library paths
-BAMG_SRC_DIR = bamg/src
-BAMG_LIB_DIR = bamg/lib
-KERNEL := $(shell uname -s)
-
-ifeq ($(KERNEL),Linux)
-	BAMG_LIB = $(BAMG_LIB_DIR)/libbamg.so.1.0
-else
-	BAMG_LIB = $(BAMG_LIB_DIR)/libbamg.dylib
+# Detect OS for library handling
+UNAME_S := $(shell uname -s)
+ifeq ($(UNAME_S),Linux)
+    BAMG_LIB = bamg/lib/libbamg.so.1
+    RPATH_FLAG = -Wl,-rpath,$(shell pwd)/bamg/lib
+endif
+ifeq ($(UNAME_S),Darwin)
+    BAMG_LIB = bamg/lib/libbamg.1.dylib
+    RPATH_FLAG = -Wl,-rpath,$(shell pwd)/bamg/lib
 endif
 
+# Include and library paths
+INCLUDES = -Ibamg/include
+LIBDIRS = -Lbamg/lib
+LIBS = -lbamg
+
+# Source files
+SOURCES = main.cpp
+OBJECTS = $(SOURCES:.cpp=.o)
+TARGET = remesher
+
 # Default target
+.PHONY: all clean clean-bamg clean-all rebuild rebuild-all debug help
+
 all: $(TARGET)
 
-# Rule to build the bamg library
-$(BAMG_LIB):
-	@echo "Building bamg library..."
-	$(MAKE) -C $(BAMG_SRC_DIR)
-
-# Rule to build the executable (depends on bamg library)
+# Build the main executable
 $(TARGET): $(OBJECTS) $(BAMG_LIB)
-	$(CXX) $(CXXFLAGS) -o $@ $(OBJECTS) $(LDFLAGS)
-	chmod u+x $@
+	@echo "Linking executable: $@"
+	$(CXX) $(OBJECTS) $(LIBDIRS) $(LIBS) $(RPATH_FLAG) $(LDFLAGS) -o $@
 
-# Rule to build object files
+# Compile source files
 %.o: %.cpp
+	@echo "Compiling: $<"
 	$(CXX) $(CXXFLAGS) $(INCLUDES) -c $< -o $@
 
-# Clean target
+# Build bamg library
+$(BAMG_LIB):
+	@echo "Building bamg library..."
+	$(MAKE) -C bamg shared
+
+# Clean main project only
 clean:
+	@echo "Cleaning main project..."
 	rm -f $(OBJECTS) $(TARGET)
 
-# Clean bamg library
+# Clean bamg library only  
 clean-bamg:
-	$(MAKE) -C $(BAMG_SRC_DIR) clean
+	@echo "Cleaning bamg library..."
+	$(MAKE) -C bamg clean
 
-# Clean everything (including bamg)
+# Clean everything
 clean-all: clean clean-bamg
+	@echo "All build artifacts cleaned."
 
-# Rebuild target
+# Rebuild main project only
 rebuild: clean all
 
-# Rebuild everything (including bamg)
+# Rebuild everything
 rebuild-all: clean-all all
 
-# Phony targets
-.PHONY: all clean clean-bamg clean-all rebuild rebuild-all
-
-# Print variables for debugging
+# Debug configuration
 debug:
+	@echo "=== Main Project Build Configuration ==="
 	@echo "CXX: $(CXX)"
 	@echo "CXXFLAGS: $(CXXFLAGS)"
-	@echo "INCLUDES: $(INCLUDES)"
 	@echo "LDFLAGS: $(LDFLAGS)"
-	@echo "SOURCES: $(SOURCES)"
-	@echo "OBJECTS: $(OBJECTS)"
-	@echo "TARGET: $(TARGET)"
+	@echo "OpenMP available: $(OPENMP_TEST)"
+	@echo "OS: $(UNAME_S)"
+	@echo "INCLUDES: $(INCLUDES)"
+	@echo "LIBDIRS: $(LIBDIRS)"
+	@echo "LIBS: $(LIBS)"
+	@echo "RPATH: $(RPATH_FLAG)"
+	@echo "Bamg library: $(BAMG_LIB)"
+	@echo "Sources: $(SOURCES)"
+	@echo "Objects: $(OBJECTS)"
+	@echo "Target: $(TARGET)"
+	@echo ""
+	@echo "=== Bamg Library Configuration ==="
+	@$(MAKE) -C bamg debug
+
+# Help
+help:
+	@echo "Remesher Project Makefile"
+	@echo "========================="
+	@echo "Targets:"
+	@echo "  all         - Build bamg library and main executable (default)"
+	@echo "  clean       - Clean main project only"
+	@echo "  clean-bamg  - Clean bamg library only"
+	@echo "  clean-all   - Clean everything"
+	@echo "  rebuild     - Rebuild main project only"
+	@echo "  rebuild-all - Rebuild everything from scratch"
+	@echo "  debug       - Show build configuration"
+	@echo "  help        - Show this help message"
+	@echo ""
+	@echo "The bamg library will be built automatically when needed."

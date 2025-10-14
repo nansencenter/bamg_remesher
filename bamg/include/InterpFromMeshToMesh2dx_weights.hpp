@@ -9,7 +9,6 @@
 #ifndef _INTERPFROMMESHTOMESH2DX_H
 #include "./Options.h"
 #endif
-#include <omp.h>
 
 int InterpFromMeshToMesh2dx_weights(
       std::vector<std::vector<double>>& areacoord, std::vector<std::vector<int>>& vertex,
