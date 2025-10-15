@@ -85,6 +85,7 @@ extensions = [
     Extension(
         name="remesher_cython",
         sources=[
+            "bamg_interface.cpp",
             "remesher_cython.pyx",
             # Using header-only interface to avoid duplicate symbols
         ],
