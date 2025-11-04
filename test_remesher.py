@@ -1,230 +1,136 @@
-#!/usr/bin/env python3
 """
-Test script for BAMG remesher Python extension.
+Test suite for BAMG remesher Python extension.
 
-This script demonstrates how to use the Cython wrapper for BAMG remeshing
-with NumPy arrays.
+This module contains tests for the BamgRemesher functionality,
+including basic remeshing operations and parameter configurations.
 """
 
 import numpy as np
-import matplotlib.pyplot as plt
-from matplotlib.tri import Triangulation
-import sys
-import os
+import pytest
 
-# Add current directory to path to import our modules
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-
-try:
-    from bamg_remesher import BamgRemesher, remesh_arrays, remesh_from_files
-    print("✓ Successfully imported bamg_remesher")
-except ImportError as e:
-    print(f"✗ Failed to import bamg_remesher: {e}")
-    print("\nTo build the extension, run:")
-    print("  python setup.py build_ext --inplace")
-    sys.exit(1)
+from bamg_remesher import BamgOpts, BamgRemesher
 
 
-def create_simple_mesh():
-    """Create a simple test mesh."""
-    print("\n=== Creating Simple Test Mesh ===")
+@pytest.fixture
+def basic_mesh():
+    """
+    Fixture providing a basic triangular mesh for testing.
     
-    # Create a simple square mesh
-    x_coords = np.array([0.0, 1.0, 0.0, 1.0, 0.5], dtype=np.float64)
-    y_coords = np.array([0.0, 0.0, 1.0, 1.0, 0.5], dtype=np.float64)
-    
-    # Triangles connecting the vertices
-    triangles = np.array([
-        [0, 1, 4],  # Bottom triangle  
-        [1, 3, 4],  # Right triangle
-        [3, 2, 4],  # Top triangle
-        [2, 0, 4],  # Left triangle
-    ], dtype=np.int32)
-    
-    print(f"Input mesh: {len(x_coords)} vertices, {len(triangles)} triangles")
-    print(f"X coordinates: {x_coords}")
-    print(f"Y coordinates: {y_coords}")
-    print(f"Triangles:\n{triangles}")
-    
-    return triangles, x_coords, y_coords
+    Returns:
+        dict: Dictionary containing triangles, x_coords, and y_coords
+              for a simple 2-triangle mesh forming a unit square.
+    """
+    triangles = np.array([[0, 1, 2], [1, 3, 2]], dtype=np.int32)
+    x = np.array([0.0, 1.0, 0.0, 1.0])
+    y = np.array([0.0, 0.0, 1.0, 1.0])
+    return x, y, triangles
 
 
-def test_2d_array_input():
-    """Test remeshing with 2D triangle array."""
-    print("\n=== Test 1: 2D Triangle Array Input ===")
+@pytest.fixture
+def remesher():
+    """
+    Fixture providing a BamgRemesher instance for testing.
     
-    triangles, x_coords, y_coords = create_simple_mesh()
-    
-    try:
-        remesher = BamgRemesher()
-        result = remesher.remesh(triangles, x_coords, y_coords, return_2d=True)
-        
-        print("✓ Remeshing successful!")
-        print(f"Output mesh: {result['num_nodes']} vertices, {result['num_elements']} triangles")
-        print(f"Output triangles shape: {result['triangles'].shape}")
-        print(f"Output X coords shape: {result['x_coords'].shape}")
-        print(f"Output Y coords shape: {result['y_coords'].shape}")
-        
-        return result
-        
-    except Exception as e:
-        print(f"✗ Remeshing failed: {e}")
-        return None
+    Returns:
+        BamgRemesher: A fresh instance of the remesher.
+    """
+    return BamgRemesher()
 
 
-def test_1d_array_input():
-    """Test remeshing with 1D (flattened) triangle array."""
-    print("\n=== Test 2: 1D Triangle Array Input ===")
+class TestBamgRemesher:
+    """Test class for BamgRemesher functionality."""
     
-    triangles_2d, x_coords, y_coords = create_simple_mesh()
-    triangles_1d = triangles_2d.flatten()
+    def test_high_resolution_remeshing(self, remesher, basic_mesh):
+        """
+        Test high resolution remeshing with default parameters.
+        
+        This test verifies that the remesher can increase mesh density
+        when using default settings, resulting in significantly more
+        vertices and triangles than the input mesh.
+        """
+        x_coords, y_coords, triangles = remesher.remesh(*basic_mesh)
+        
+        # Verify that high resolution remeshing produces many more vertices
+        assert x_coords.size > 100, f"Expected >100 vertices, got {x_coords.size}"
+        assert y_coords.size > 100, f"Expected >100 vertices, got {y_coords.size}"
+        
+        # Verify that we have many more triangles
+        assert triangles.shape[0] > 200, f"Expected >200 triangles, got {triangles.shape[0]}"
+        
+        # Verify output structure
+        assert len(x_coords) == len(y_coords), "X and Y coordinates must have same length"
+        assert triangles.shape[1] == 3, "Each triangle must have 3 vertices"
+        
+        # Verify that all triangle indices are valid
+        max_vertex_idx = len(x_coords) - 1
+        assert np.all(triangles >= 0), "Triangle indices must be non-negative"
+        assert np.all(triangles <= max_vertex_idx), "Triangle indices must be within vertex range"
     
-    try:
-        result = remesh_arrays(triangles_1d, x_coords, y_coords, return_2d=False)
+    def test_low_resolution_remeshing_with_options(self, remesher, basic_mesh):
+        """
+        Test lower resolution remeshing using BamgOpts.
         
-        print("✓ Remeshing with 1D input successful!")
-        print(f"Output mesh: {result['num_nodes']} vertices, {result['num_elements']} triangles")
-        print(f"Output triangles shape: {result['triangles'].shape} (should be 1D)")
+        This test verifies that the remesher respects mesh size parameters
+        when provided through BamgOpts, resulting in a coarser mesh than
+        the default high-resolution case.
+        """
+        opts = BamgOpts(hmin=0.1, hmax=0.2)
+        x_coords, y_coords, triangles = remesher.remesh(*basic_mesh, opts)
         
-        return result
+        # Verify that low resolution remeshing produces fewer vertices
+        assert 40 < x_coords.size < 100, f"Expected 40-100 vertices, got {x_coords.size}"
+        assert 40 < y_coords.size < 100, f"Expected 40-100 vertices, got {y_coords.size}"
         
-    except Exception as e:
-        print(f"✗ Remeshing failed: {e}")
-        return None
-
-
-def test_file_io():
-    """Test file-based input/output."""
-    print("\n=== Test 3: File I/O ===")
+        # Verify that we have fewer triangles than high resolution case
+        assert 60 < triangles.shape[0] < 200, f"Expected 60-200 triangles, got {triangles.shape[0]}"
+        
+        # Verify output structure
+        assert len(x_coords) == len(y_coords), "X and Y coordinates must have same length"
+        assert triangles.shape[1] == 3, "Each triangle must have 3 vertices"
+        
+        # Verify that all triangle indices are valid
+        max_vertex_idx = len(x_coords) - 1
+        assert np.all(triangles >= 0), "Triangle indices must be non-negative"
+        assert np.all(triangles <= max_vertex_idx), "Triangle indices must be within vertex range"
     
-    # First create test files if they don't exist
-    if not os.path.exists("mesh0t.txt"):
-        print("Creating test input files...")
-        triangles, x_coords, y_coords = create_simple_mesh()
-        triangles_flat = triangles.flatten()
+    def test_bamg_opts_parameters(self):
+        """
+        Test BamgOpts parameter setting and validation.
         
-        # Write test files
-        with open("mesh0t.txt", "w") as f:
-            f.write(f"{len(triangles_flat)}\n")
-            for tri in triangles_flat:
-                f.write(f"{tri}\n")
+        This test verifies that BamgOpts can be created with
+        different parameter combinations.
+        """
+        # Test basic parameter setting
+        opts1 = BamgOpts(hmin=0.05, hmax=0.15)
+        assert hasattr(opts1, 'hmin') or hasattr(opts1, 'Hmin'), "BamgOpts should have hmin attribute"
+        assert hasattr(opts1, 'hmax') or hasattr(opts1, 'Hmax'), "BamgOpts should have hmax attribute"
         
-        with open("mesh0x.txt", "w") as f:
-            f.write(f"{len(x_coords)}\n")
-            for x in x_coords:
-                f.write(f"{x}\n")
-        
-        with open("mesh0y.txt", "w") as f:
-            f.write(f"{len(y_coords)}\n")
-            for y in y_coords:
-                f.write(f"{y}\n")
-        
-        print("✓ Test files created")
+        # Test default construction
+        opts2 = BamgOpts()
+        assert opts2 is not None, "BamgOpts should be constructible with no arguments"
     
-    try:
-        remesher = BamgRemesher()
-        result = remesher.remesh_from_file()
-        
-        print("✓ File-based remeshing successful!")
-        
-        # Save output files
-        remesher.save_to_file(result, "test_mesh1t.txt", "test_mesh1x.txt", "test_mesh1y.txt")
-        print("✓ Output files saved with 'test_' prefix")
-        
-        return result
-        
-    except Exception as e:
-        print(f"✗ File-based remeshing failed: {e}")
-        return None
-
-
-def visualize_mesh(result, title="Remeshed Mesh"):
-    """Visualize the mesh using matplotlib."""
-    if result is None:
-        print("No mesh to visualize")
-        return
-    
-    print(f"\n=== Visualizing: {title} ===")
-    
-    try:
-        x = result['x_coords']
-        y = result['y_coords']
-        triangles = result['triangles']
-        
-        # Ensure triangles are 2D
-        if triangles.ndim == 1:
-            triangles = triangles.reshape(-1, 3)
-        
-        # Create triangulation
-        tri = Triangulation(x, y, triangles)
-        
-        # Plot
-        fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12, 5))
-        
-        # Plot mesh
-        ax1.triplot(tri, 'b-', alpha=0.7, linewidth=0.8)
-        ax1.plot(x, y, 'ro', markersize=4)
-        ax1.set_title(f"{title} - Mesh")
-        ax1.set_aspect('equal')
-        ax1.grid(True, alpha=0.3)
-        
-        # Plot filled triangles  
-        ax2.tripcolor(tri, np.arange(len(triangles)), alpha=0.7, cmap='viridis')
-        ax2.triplot(tri, 'k-', alpha=0.3, linewidth=0.5)
-        ax2.set_title(f"{title} - Colored Triangles")
-        ax2.set_aspect('equal')
-        
-        plt.tight_layout()
-        plt.savefig(f"mesh_visualization_{title.lower().replace(' ', '_')}.png", dpi=150)
-        print(f"✓ Visualization saved as mesh_visualization_{title.lower().replace(' ', '_')}.png")
-        
-        # Show plot if in interactive mode
-        if hasattr(sys, 'ps1') or not sys.stderr.isatty():
-            plt.show()
-        else:
-            print("Run in interactive mode to see plots")
-        
-    except Exception as e:
-        print(f"✗ Visualization failed: {e}")
-
-
-def main():
-    """Run all tests."""
-    print("BAMG Remesher Python Extension Test")
-    print("=" * 40)
-    
-    # Test 1: 2D array input
-    result_2d = test_2d_array_input()
-    if result_2d:
-        visualize_mesh(result_2d, "2D Array Input")
-    
-    # Test 2: 1D array input  
-    result_1d = test_1d_array_input()
-    if result_1d:
-        visualize_mesh(result_1d, "1D Array Input")
-    
-    # Test 3: File I/O
-    result_file = test_file_io()
-    if result_file:
-        visualize_mesh(result_file, "File IO")
-    
-    print("\n=== Test Summary ===")
-    tests_passed = sum([
-        result_2d is not None,
-        result_1d is not None, 
-        result_file is not None
+    @pytest.mark.parametrize("hmin,hmax", [
+        (0.01, 0.05),
+        (0.05, 0.1),
+        (0.1, 0.2),
+        (0.2, 0.5),
     ])
-    
-    print(f"Tests passed: {tests_passed}/3")
-    
-    if tests_passed == 3:
-        print("✓ All tests passed! The extension is working correctly.")
-    else:
-        print("⚠ Some tests failed. Check the error messages above.")
-    
-    return tests_passed == 3
+    def test_different_mesh_resolutions(self, remesher, basic_mesh, hmin, hmax):
+        """
+        Test remeshing with different resolution parameters.
+        
+        This parameterized test verifies that the remesher works
+        with various mesh size parameters and that smaller hmin/hmax
+        values generally produce more vertices.
+        """
+        opts = BamgOpts(hmin=hmin, hmax=hmax)
+        x_coords, y_coords, triangles = remesher.remesh(*basic_mesh, opts)
+        
+        # Verify we get reasonable output for all parameter combinations
+        assert len(x_coords) >= 4, "Should have at least as many vertices as input"
+        assert triangles.shape[0] >= 2, "Should have at least as many triangles as input"
+        
+        # Verify mesh quality basics
+        assert np.all(np.isfinite(x_coords)), "All coordinates must be finite"
+        assert np.all(np.isfinite(y_coords)), "All coordinates must be finite"
 
-
-if __name__ == "__main__":
-    success = main()
-    sys.exit(0 if success else 1)

@@ -133,34 +133,31 @@ class BamgRemesher:
             raise ImportError("Cython extension is not available. Please build it first.")
     
     def remesh(self, 
-               triangles: np.ndarray, 
                x_coords: np.ndarray, 
                y_coords: np.ndarray,
+               triangles: np.ndarray, 
                opts: Optional[BamgOpts] = None) -> Dict[str, Union[np.ndarray, int]]:
         """
         Perform mesh remeshing using BAMG.
         
         Parameters:
         -----------
-        triangles : numpy.ndarray
-            Triangle connectivity. Can be:
-            - 1D array of shape (N*3,) with flattened triangle indices
-            - 2D array of shape (N, 3) with triangle vertex indices
         x_coords : numpy.ndarray (shape=(M,))
             X coordinates of mesh vertices
         y_coords : numpy.ndarray (shape=(M,))
             Y coordinates of mesh vertices
+        triangles : numpy.ndarray
+            Triangle connectivity. Can be:
+            - 1D array of shape (N*3,) with flattened triangle indices
+            - 2D array of shape (N, 3) with triangle vertex indices
         opts : BamgOpts, optional
             Remeshing options. If None, default options are used.
         
         Returns:
         --------
-        dict : Dictionary containing remeshed data
-            'triangles': numpy array of triangle connectivity
-            'x_coords': numpy array of X coordinates  
-            'y_coords': numpy array of Y coordinates
-            'num_elements': number of triangles
-            'num_nodes': number of vertices
+        x_coords: numpy array of X coordinates  
+        y_coords: numpy array of Y coordinates
+        triangles: numpy array of triangle connectivity
         
         Examples:
         ---------
@@ -195,5 +192,5 @@ class BamgRemesher:
             raise ValueError("x_coords and y_coords must be 1D arrays")
         
         # Handle different triangle array formats
-        return py_init_and_remesh(triangles, x_coords, y_coords, opts)
+        return py_init_and_remesh(x_coords, y_coords, triangles, opts)
     

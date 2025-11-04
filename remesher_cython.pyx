@@ -42,30 +42,29 @@ cdef extern from "bamg_interface.h":
     
     MeshData initAndRemesh(const MeshData& meshData, const BamgOptsData& optsData) except +
 
-def py_init_and_remesh(cnp.ndarray[int, ndim=2] triangles,
-                       cnp.ndarray[double, ndim=1] x_coords,
+def py_init_and_remesh(cnp.ndarray[double, ndim=1] x_coords,
                        cnp.ndarray[double, ndim=1] y_coords,
+                       cnp.ndarray[int, ndim=2] triangles,
                        opts=None):
     """
     Python wrapper for initAndRemesh function.
     
     Parameters:
     -----------
-    triangles : numpy.ndarray (int)
-        Triangle connectivity array (Nx3 array of triangle indices)
     x_coords : numpy.ndarray (double)
         X coordinates of mesh vertices
     y_coords : numpy.ndarray (double)
         Y coordinates of mesh vertices
+    triangles : numpy.ndarray (int)
+        Triangle connectivity array (Nx3 array of triangle indices)
     opts : BamgOpts
         BAMG options.
     
     Returns:
     --------
-    dict : Dictionary containing remeshed data
-        'triangles': numpy array of triangle connectivity
-        'x_coords': numpy array of X coordinates
-        'y_coords': numpy array of Y coordinates
+    x_coords: numpy array of X coordinates
+    y_coords: numpy array of Y coordinates
+    triangles: numpy array of triangle connectivity
     """
     cdef cnp.ndarray[int, ndim=1] tri_flat = triangles.flatten() + 1
 
@@ -142,8 +141,9 @@ def py_init_and_remesh(cnp.ndarray[int, ndim=2] triangles,
         output_x[i] = output_mesh.coordX[i]
         output_y[i] = output_mesh.coordY[i]
     
-    return {
-        'triangles': output_triangles.reshape(-1, 3) - 1,
-        'x_coords': output_x,
-        'y_coords': output_y
-    }
+    return (
+        output_x,
+        output_y,
+        output_triangles.reshape(-1, 3) - 1
+    )
+    
