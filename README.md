@@ -5,8 +5,6 @@ This package provides a Python interface to the BAMG (Bidimensional Anisotropic 
 ## Features
 
 - **NumPy Integration**: Direct support for NumPy arrays as input and output
-- **Flexible Input**: Accepts both 1D (flattened) and 2D triangle connectivity arrays
-- **File I/O**: Load from and save to text files compatible with the original C++ interface
 - **High Performance**: Cython wrapper provides minimal overhead over direct C++ calls
 - **Easy to Use**: High-level Python API with comprehensive error checking
 
