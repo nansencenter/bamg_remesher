@@ -1,0 +1,7 @@
+include README_python.md
+include requirements.txt
+include Makefile
+include bamg_interface.h
+include bamg_interface.cpp
+include remesher_cython.pyx
+recursive-include bamg *
