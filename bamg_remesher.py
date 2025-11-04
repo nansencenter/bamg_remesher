@@ -168,11 +168,11 @@ class BamgRemesher:
         >>> triangles = np.array([[0, 1, 2], [1, 3, 2]], dtype=np.int32)
         >>> x = np.array([0.0, 1.0, 0.0, 1.0])
         >>> y = np.array([0.0, 0.0, 1.0, 1.0])
-        >>> result = remesher.remesh(triangles, x, y)
+        >>> x2, y2, t2 = remesher.remesh(x, y, triangles)
         
         # Using custom options
         >>> opts = BamgOpts(hmin=0.1, hmax=0.2, gradation=2.0)
-        >>> result = remesher.remesh(triangles, x, y, opts)
+        >>> x3, y3, t3 = remesher.remesh(x, y, triangles, opts)
         
         """
         
@@ -193,4 +193,3 @@ class BamgRemesher:
         
         # Handle different triangle array formats
         return py_init_and_remesh(x_coords, y_coords, triangles, opts)
-    

@@ -109,7 +109,11 @@ setup(
     name="bamg_remesher",
     version="1.0.0",
     description="Python wrapper for BAMG mesh remeshing library",
+    long_description="A Python wrapper for the BAMG (Bidimensional Anisotropic Mesh Generator) library, providing high-quality mesh remeshing capabilities.",
     author="Generated",
+    author_email="",
+    url="https://github.com/nansencenter/siage_remesher",
+    py_modules=["bamg_remesher"],  # Include the Python module
     ext_modules=cythonize(
         extensions,
         compiler_directives={
@@ -125,4 +129,33 @@ setup(
         "numpy>=1.15.0",
         "cython>=0.29.0",
     ],
+    extras_require={
+        "test": [
+            "pytest>=6.0.0",
+            "pytest-cov>=2.10.0",
+        ],
+        "viz": [
+            "matplotlib>=3.0.0",
+        ],
+        "dev": [
+            "pytest>=6.0.0", 
+            "pytest-cov>=2.10.0",
+            "matplotlib>=3.0.0",
+            "scipy>=1.3.0",
+        ],
+    },
+    classifiers=[
+        "Development Status :: 4 - Beta",
+        "Intended Audience :: Science/Research",
+        "Programming Language :: Python :: 3",
+        "Programming Language :: Python :: 3.6",
+        "Programming Language :: Python :: 3.7",
+        "Programming Language :: Python :: 3.8",
+        "Programming Language :: Python :: 3.9",
+        "Programming Language :: Python :: 3.10",
+        "Programming Language :: Python :: 3.11",
+        "Topic :: Scientific/Engineering :: Mathematics",
+        "Topic :: Scientific/Engineering :: Visualization",
+    ],
+    keywords="mesh remeshing bamg triangulation finite-element",
 )
