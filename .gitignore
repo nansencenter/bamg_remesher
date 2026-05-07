@@ -1,0 +1,17 @@
+NERSC_arctic25km_sea_ice_age_test
+OSISAF_ice_drift_CDR_postproc
+build/
+bamg/obj/
+bamg/lib/
+
+*.egg-info/
+.vscode/
+.github/
+__pycache__/
+
+*.gif
+*.png
+*.log
+*.mesh
+*.sol
+*.so

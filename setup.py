@@ -110,8 +110,8 @@ setup(
     version="1.0.0",
     description="Python wrapper for BAMG mesh remeshing library",
     long_description="A Python wrapper for the BAMG (Bidimensional Anisotropic Mesh Generator) library, providing high-quality mesh remeshing capabilities.",
-    author="Generated",
-    author_email="",
+    author="Anton Korosov",
+    author_email="korosov@gmail.com",
     url="https://github.com/nansencenter/siage_remesher",
     py_modules=["bamg_remesher"],  # Include the Python module
     ext_modules=cythonize(
