@@ -10,7 +10,7 @@ from typing import Optional, Tuple
 
 import numpy as np
 
-from _bamg import remesh as _remesh
+from ._bamg import remesh as _remesh
 
 
 @dataclass
