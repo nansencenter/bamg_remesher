@@ -28,7 +28,7 @@ echo "Building Cython extension..."
 python setup.py build_ext --inplace
 
 # Check if extension was built successfully
-if [ -f "remesher_cython*.so" ] || [ -f "remesher_cython*.pyd" ]; then
+if ls _bamg*.so _bamg*.pyd >/dev/null 2>&1; then
     echo "✓ Cython extension built successfully"
 else
     echo "✗ Cython extension build failed"
@@ -38,12 +38,12 @@ fi
 # Run tests
 echo ""
 echo "Running tests..."
-python test_remesher.py
+pytest test_remesher.py
 
 echo ""
 echo "Build completed successfully!"
 echo ""
 echo "Usage examples:"
-echo "  python test_remesher.py          # Run comprehensive tests"  
-echo "  python -c \"from bamg_remesher import remesh_arrays; help(remesh_arrays)\""
+echo "  pytest test_remesher.py          # Run comprehensive tests"  
+echo "  python -c \"from bamg_remesher import remesh; help(remesh)\""
 echo ""

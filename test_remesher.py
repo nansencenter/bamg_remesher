@@ -1,14 +1,14 @@
 """
 Test suite for BAMG remesher Python extension.
 
-This module contains tests for the BamgRemesher functionality,
+This module contains tests for the remesh() functionality,
 including basic remeshing operations and parameter configurations.
 """
 
 import numpy as np
 import pytest
 
-from bamg_remesher import BamgOpts, BamgRemesher
+from bamg_remesher import BamgOpts, remesh
 
 
 @pytest.fixture
@@ -26,21 +26,11 @@ def basic_mesh():
     return x, y, triangles
 
 
-@pytest.fixture
-def remesher():
-    """
-    Fixture providing a BamgRemesher instance for testing.
-    
-    Returns:
-        BamgRemesher: A fresh instance of the remesher.
-    """
-    return BamgRemesher()
 
-
-class TestBamgRemesher:
-    """Test class for BamgRemesher functionality."""
+class TestRemesh:
+    """Tests for remesh()."""
     
-    def test_high_resolution_remeshing(self, remesher, basic_mesh):
+    def test_high_resolution_remeshing(self, basic_mesh):
         """
         Test high resolution remeshing with default parameters.
         
@@ -48,7 +38,7 @@ class TestBamgRemesher:
         when using default settings, resulting in significantly more
         vertices and triangles than the input mesh.
         """
-        x_coords, y_coords, triangles = remesher.remesh(*basic_mesh)
+        x_coords, y_coords, triangles = remesh(*basic_mesh)
         
         # Verify that high resolution remeshing produces many more vertices
         assert x_coords.size > 100, f"Expected >100 vertices, got {x_coords.size}"
@@ -66,7 +56,7 @@ class TestBamgRemesher:
         assert np.all(triangles >= 0), "Triangle indices must be non-negative"
         assert np.all(triangles <= max_vertex_idx), "Triangle indices must be within vertex range"
     
-    def test_low_resolution_remeshing_with_options(self, remesher, basic_mesh):
+    def test_low_resolution_remeshing_with_options(self, basic_mesh):
         """
         Test lower resolution remeshing using BamgOpts.
         
@@ -75,7 +65,7 @@ class TestBamgRemesher:
         the default high-resolution case.
         """
         opts = BamgOpts(hmin=0.1, hmax=0.2)
-        x_coords, y_coords, triangles = remesher.remesh(*basic_mesh, opts)
+        x_coords, y_coords, triangles = remesh(*basic_mesh, opts)
         
         # Verify that low resolution remeshing produces fewer vertices
         assert 40 < x_coords.size < 100, f"Expected 40-100 vertices, got {x_coords.size}"
@@ -115,7 +105,7 @@ class TestBamgRemesher:
         (0.1, 0.2),
         (0.2, 0.5),
     ])
-    def test_different_mesh_resolutions(self, remesher, basic_mesh, hmin, hmax):
+    def test_different_mesh_resolutions(self, basic_mesh, hmin, hmax):
         """
         Test remeshing with different resolution parameters.
         
@@ -124,7 +114,7 @@ class TestBamgRemesher:
         values generally produce more vertices.
         """
         opts = BamgOpts(hmin=hmin, hmax=hmax)
-        x_coords, y_coords, triangles = remesher.remesh(*basic_mesh, opts)
+        x_coords, y_coords, triangles = remesh(*basic_mesh, opts)
         
         # Verify we get reasonable output for all parameter combinations
         assert len(x_coords) >= 4, "Should have at least as many vertices as input"
@@ -134,3 +124,20 @@ class TestBamgRemesher:
         assert np.all(np.isfinite(x_coords)), "All coordinates must be finite"
         assert np.all(np.isfinite(y_coords)), "All coordinates must be finite"
 
+
+
+def test_unknown_option_rejected(basic_mesh):
+    """Options not known to the C++ layer raise ValueError."""
+    from dataclasses import make_dataclass
+    Opts = make_dataclass("Opts", [("bogus", int, 1)], bases=(BamgOpts,))
+    with pytest.raises(ValueError, match="Unknown BAMG option: bogus"):
+        remesh(*basic_mesh, Opts())
+
+
+def test_flat_triangles_accepted(basic_mesh):
+    """A flattened (N*3,) connectivity array gives the same result as (N, 3)."""
+    x, y, t = basic_mesh
+    r1 = remesh(x, y, t, BamgOpts(hmin=0.2, hmax=0.4, random=False))
+    r2 = remesh(x, y, t.ravel(), BamgOpts(hmin=0.2, hmax=0.4, random=False))
+    for a, b in zip(r1, r2):
+        np.testing.assert_array_equal(a, b)

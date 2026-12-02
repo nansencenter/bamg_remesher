@@ -1,195 +1,145 @@
 """
-Python wrapper for BAMG mesh remeshing library.
+Python interface to the BAMG remeshing library.
 
-This module provides a high-level interface to the BAMG remeshing functionality
-using NumPy arrays for input and output.
+    >>> from bamg_remesher import remesh, BamgOpts
+    >>> x2, y2, t2 = remesh(x, y, triangles, BamgOpts(hmin=0.1, hmax=0.2))
 """
 
+from dataclasses import asdict, dataclass
+from typing import Optional, Tuple
+
 import numpy as np
-from typing import Dict, Tuple, Union, Optional
 
-try:
-    # Import the compiled Cython extension
-    from remesher_cython import py_init_and_remesh
-    _EXTENSION_AVAILABLE = True
-except ImportError as e:
-    print(f"Warning: Cython extension not available: {e}")
-    print("Please build the extension using: python setup.py build_ext --inplace")
-    _EXTENSION_AVAILABLE = False
+from _bamg import remesh as _remesh
 
 
+@dataclass
 class BamgOpts:
     """
     Configuration options for BAMG mesh remeshing.
-    
+
     This class contains all the remeshing parameters that can be passed to BAMG.
     Default values are based on the performRemeshing function settings.
+    Field names must match those in BAMG_OPTS_FIELDS (bamg_interface.h).
+
+    Attributes:
+    -----------
+    crack : int, default=0
+        Crack handling mode
+    anisomax : float, default=1e30
+        Maximum anisotropy ratio
+    coeff : float, default=1.0
+        Scaling coefficient
+    cutoff : float, default=1e-5
+        Cutoff threshold
+    errg : float, default=0.1
+        Geometric error tolerance
+    gradation : float, default=1.5
+        Size gradation parameter (controls size transitions)
+    hessiantype : int, default=0
+        Hessian computation type
+    hmin : float, default=0.06
+        Minimum element size
+    hmax : float, default=0.08
+        Maximum element size
+    keepvertices : int, default=1
+        Whether to preserve input vertices
+    maxcornerangle : int, default=10
+        Maximum corner angle in degrees
+    maxnbv : float, default=1e7
+        Maximum number of vertices
+    maxsubdiv : int, default=10
+        Maximum subdivision levels
+    metrictype : int, default=0
+        Metric tensor type
+    nbjacobi : int, default=1
+        Number of Jacobi iterations
+    nbsmooth : int, default=3
+        Number of smoothing iterations
+    omega : float, default=1.8
+        Relaxation parameter
+    power : float, default=1.0
+        Power parameter for metrics
+    splitcorners : int, default=1
+        Whether to split corners (critical for quality)
+    geometricalmetric : int, default=0
+        Use geometrical metric
+    random : bool, default=True
+        Use random point insertion
+    verbose : int, default=0
+        Verbosity level (0=quiet, higher=more verbose)
     """
-    
-    def __init__(self,
-                 crack: int = 0,
-                 anisomax: float = 1e30,
-                 coeff: float = 1.0,
-                 cutoff: float = 1e-5,
-                 errg: float = 0.1,
-                 gradation: float = 1.5,
-                 hessiantype: int = 0,
-                 hmin: float = 0.06,
-                 hmax: float = 0.08,
-                 keepvertices: int = 1,
-                 maxcornerangle: int = 10,
-                 maxnbv: float = 1e7,
-                 maxsubdiv: int = 10,
-                 metrictype: int = 0,
-                 nbjacobi: int = 1,
-                 nbsmooth: int = 3,
-                 omega: float = 1.8,
-                 power: float = 1.0,
-                 splitcorners: int = 1,
-                 geometricalmetric: int = 0,
-                 random: bool = True,
-                 verbose: int = 0):
-        """
-        Initialize BAMG remeshing options.
-        
-        Parameters:
-        -----------
-        crack : int, default=0
-            Crack handling mode
-        anisomax : float, default=1e30
-            Maximum anisotropy ratio
-        coeff : float, default=1.0
-            Scaling coefficient
-        cutoff : float, default=1e-5
-            Cutoff threshold
-        errg : float, default=0.1
-            Geometric error tolerance
-        gradation : float, default=1.5
-            Size gradation parameter (controls size transitions)
-        hessiantype : int, default=0
-            Hessian computation type
-        hmin : float, default=0.06
-            Minimum element size
-        hmax : float, default=0.08
-            Maximum element size
-        keepvertices : int, default=1
-            Whether to preserve input vertices
-        maxcornerangle : int, default=10
-            Maximum corner angle in degrees
-        maxnbv : float, default=1e7
-            Maximum number of vertices
-        maxsubdiv : int, default=10
-            Maximum subdivision levels
-        metrictype : int, default=0
-            Metric tensor type
-        nbjacobi : int, default=1
-            Number of Jacobi iterations
-        nbsmooth : int, default=3
-            Number of smoothing iterations
-        omega : float, default=1.8
-            Relaxation parameter
-        power : float, default=1.0
-            Power parameter for metrics
-        splitcorners : int, default=1
-            Whether to split corners (critical for quality)
-        geometricalmetric : int, default=0
-            Use geometrical metric
-        random : bool, default=True
-            Use random point insertion
-        verbose : int, default=0
-            Verbosity level (0=quiet, higher=more verbose)
-        """
-        self.crack = crack
-        self.anisomax = anisomax
-        self.coeff = coeff
-        self.cutoff = cutoff
-        self.errg = errg
-        self.gradation = gradation
-        self.hessiantype = hessiantype
-        self.hmin = hmin
-        self.hmax = hmax
-        self.keepvertices = keepvertices
-        self.maxcornerangle = maxcornerangle
-        self.maxnbv = maxnbv
-        self.maxsubdiv = maxsubdiv
-        self.metrictype = metrictype
-        self.nbjacobi = nbjacobi
-        self.nbsmooth = nbsmooth
-        self.omega = omega
-        self.power = power
-        self.splitcorners = splitcorners
-        self.geometricalmetric = geometricalmetric
-        self.random = random
-        self.verbose = verbose
+
+    crack: int = 0
+    anisomax: float = 1e30
+    coeff: float = 1.0
+    cutoff: float = 1e-5
+    errg: float = 0.1
+    gradation: float = 1.5
+    hessiantype: int = 0
+    hmin: float = 0.06
+    hmax: float = 0.08
+    keepvertices: int = 1
+    maxcornerangle: int = 10
+    maxnbv: float = 1e7
+    maxsubdiv: int = 10
+    metrictype: int = 0
+    nbjacobi: int = 1
+    nbsmooth: int = 3
+    omega: float = 1.8
+    power: float = 1.0
+    splitcorners: int = 1
+    geometricalmetric: int = 0
+    random: bool = True
+    verbose: int = 0
 
 
-class BamgRemesher:
+def remesh(x: np.ndarray,
+           y: np.ndarray,
+           triangles: np.ndarray,
+           opts: Optional[BamgOpts] = None) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
     """
-    High-level interface to BAMG mesh remeshing functionality.
+    Remesh a triangular mesh with BAMG.
+
+    Parameters:
+    -----------
+    x, y : numpy.ndarray, shape (M,)
+        Vertex coordinates
+    triangles : numpy.ndarray, shape (N, 3) or (N*3,)
+        Triangle connectivity (zero-based vertex indices)
+    opts : BamgOpts, optional
+        Remeshing options. If None, default options are used.
+
+    Returns:
+    --------
+    x, y : numpy.ndarray, shape (M2,)
+        Coordinates of the new vertices
+    triangles : numpy.ndarray, shape (N2, 3)
+        Connectivity of the new mesh (zero-based)
+
+    Examples:
+    ---------
+    >>> triangles = np.array([[0, 1, 2], [1, 3, 2]])
+    >>> x = np.array([0.0, 1.0, 0.0, 1.0])
+    >>> y = np.array([0.0, 0.0, 1.0, 1.0])
+    >>> x2, y2, t2 = remesh(x, y, triangles)
+    >>> x3, y3, t3 = remesh(x, y, triangles, BamgOpts(hmin=0.1, hmax=0.2))
     """
-    
-    def __init__(self):
-        if not _EXTENSION_AVAILABLE:
-            raise ImportError("Cython extension is not available. Please build it first.")
-    
-    def remesh(self, 
-               x_coords: np.ndarray, 
-               y_coords: np.ndarray,
-               triangles: np.ndarray, 
-               opts: Optional[BamgOpts] = None) -> Dict[str, Union[np.ndarray, int]]:
-        """
-        Perform mesh remeshing using BAMG.
-        
-        Parameters:
-        -----------
-        x_coords : numpy.ndarray (shape=(M,))
-            X coordinates of mesh vertices
-        y_coords : numpy.ndarray (shape=(M,))
-            Y coordinates of mesh vertices
-        triangles : numpy.ndarray
-            Triangle connectivity. Can be:
-            - 1D array of shape (N*3,) with flattened triangle indices
-            - 2D array of shape (N, 3) with triangle vertex indices
-        opts : BamgOpts, optional
-            Remeshing options. If None, default options are used.
-        
-        Returns:
-        --------
-        x_coords: numpy array of X coordinates  
-        y_coords: numpy array of Y coordinates
-        triangles: numpy array of triangle connectivity
-        
-        Examples:
-        ---------
-        >>> import numpy as np
-        >>> remesher = BamgRemesher()
-        
-        # Using default options
-        >>> triangles = np.array([[0, 1, 2], [1, 3, 2]], dtype=np.int32)
-        >>> x = np.array([0.0, 1.0, 0.0, 1.0])
-        >>> y = np.array([0.0, 0.0, 1.0, 1.0])
-        >>> x2, y2, t2 = remesher.remesh(x, y, triangles)
-        
-        # Using custom options
-        >>> opts = BamgOpts(hmin=0.1, hmax=0.2, gradation=2.0)
-        >>> x3, y3, t3 = remesher.remesh(x, y, triangles, opts)
-        
-        """
-        
-        # Use default options if none provided
-        if opts is None:
-            opts = BamgOpts()
-        
-        # Validate inputs
-        triangles = np.asarray(triangles, dtype=np.int32)
-        x_coords = np.asarray(x_coords, dtype=np.float64)
-        y_coords = np.asarray(y_coords, dtype=np.float64)
-        
-        if x_coords.shape != y_coords.shape:
-            raise ValueError("x_coords and y_coords must have the same shape")
-        
-        if x_coords.ndim != 1:
-            raise ValueError("x_coords and y_coords must be 1D arrays")
-        
-        # Handle different triangle array formats
-        return py_init_and_remesh(x_coords, y_coords, triangles, opts)
+    if opts is None:
+        opts = BamgOpts()
+
+    x = np.ascontiguousarray(x, dtype=np.float64)
+    y = np.ascontiguousarray(y, dtype=np.float64)
+    triangles = np.ascontiguousarray(triangles, dtype=np.int32)
+
+    if x.ndim != 1 or x.shape != y.shape:
+        raise ValueError("x and y must be 1D arrays of the same length")
+    if x.size == 0:
+        raise ValueError("mesh must have at least one vertex")
+    if triangles.size == 0 or triangles.size % 3 != 0:
+        raise ValueError("triangles must be a non-empty (N, 3) or (N*3,) array")
+    triangles = triangles.reshape(-1, 3)
+    if triangles.min() < 0 or triangles.max() >= x.size:
+        raise ValueError("triangle indices must be in [0, len(x))")
+
+    return _remesh(x, y, triangles, asdict(opts))

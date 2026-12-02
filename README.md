@@ -40,7 +40,7 @@ python setup.py install
 
 ```python
 import numpy as np
-from bamg_remesher import BamgRemesher, BamgOpts
+from bamg_remesher import remesh, BamgOpts
 
 # Create input mesh data
 x0 = np.array([0.0, 1.0, 0.0, 1.0], dtype=np.float64)
@@ -48,11 +48,11 @@ y0 = np.array([0.0, 0.0, 1.0, 1.0], dtype=np.float64)
 t0 = np.array([[0, 1, 2], [1, 3, 2]], dtype=np.int32)
 
 # Perform remeshing
-x1, y1, t1 = remesh_arrays(x0 y0, t0)
+x1, y1, t1 = remesh(x0, y0, t0)
 
 # Define options for coarser remeshing
 opts = BamgOpts(hmin=0.1, hmax=0.2)
-x2, y2, t2 = remesher.remesh(x0 y0, t0, opts)
+x2, y2, t2 = remesh(x0, y0, t0, opts)
 ```
 
 ## Testing

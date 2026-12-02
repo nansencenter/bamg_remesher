@@ -83,14 +83,12 @@ else:
 # Define the extension
 extensions = [
     Extension(
-        name="remesher_cython",
+        name="_bamg",
         sources=[
-            "bamg_interface.cpp",
-            "remesher_cython.pyx",
-            # Using header-only interface to avoid duplicate symbols
+            "_bamg.pyx",
         ],
         include_dirs=[
-            str(current_dir),  # For bamg_interface.h
+            str(current_dir),  # For bamg_options.h
             str(bamg_include_dir),
             np.get_include(),
         ],
