@@ -1,6 +1,5 @@
-include README_python.md
-include requirements.txt
-include Makefile
-include bamg_options.h
-include _bamg.pyx
-recursive-include bamg *
+include README.md
+include bamg_remesher/_bamg.pyx
+include bamg_remesher/bamg_options.h
+recursive-include bamg/include *.h *.hpp
+recursive-include bamg/src *.cpp

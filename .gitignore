@@ -3,6 +3,7 @@ OSISAF_ice_drift_CDR_postproc
 build/
 bamg/obj/
 bamg/lib/
+bamg_remesher/_bamg.cpp
 
 *.egg-info/
 .vscode/
@@ -15,3 +16,8 @@ __pycache__/
 *.mesh
 *.sol
 *.so
+
+# local notebooks and outputs
+*.ipynb
+.ipynb_checkpoints/
+pngs/

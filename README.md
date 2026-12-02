@@ -10,29 +10,13 @@ This package provides a Python interface to the BAMG (Bidimensional Anisotropic 
 
 ## Installation
 
-### Prerequisites
-
-1. **Build the BAMG library** (if not already built):
-   ```bash
-   make -C bamg
-   ```
-
-2. **Install Python dependencies**:
-   ```bash
-   pip install -r requirements.txt
-   ```
-
-3. **Build the Extension**
+Requires a C++14 compiler. The vendored BAMG sources are compiled into the
+extension, so no separate library build is needed.
 
 ```bash
-python setup.py build_ext --inplace
+pip install .            # or, for development:
+pip install -e ".[dev]"
 ```
-
-4. **Install the Package**
-```bash
-python setup.py install
-```
-
 
 ## Usage
 
@@ -59,7 +43,7 @@ x2, y2, t2 = remesh(x0, y0, t0, opts)
 
 Run the comprehensive test suite:
 ```bash
-pytest test_remesher.py -v
+pytest -v
 ```
 
 ## License
