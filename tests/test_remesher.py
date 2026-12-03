@@ -141,3 +141,67 @@ def test_flat_triangles_accepted(basic_mesh):
     r2 = remesh(x, y, t.ravel(), BamgOpts(hmin=0.2, hmax=0.4, random=False))
     for a, b in zip(r1, r2):
         np.testing.assert_array_equal(a, b)
+
+
+@pytest.fixture(scope="module")
+def holed_mesh():
+    """
+    A ~2700-vertex mesh of a deformed unit square with three round holes.
+
+    Its curved boundaries make some of BAMG's point searches take random
+    turns, which must not depend on the number of threads.
+    """
+    x = np.array([0.0, 1.0, 0.0, 1.0])
+    y = np.array([0.0, 0.0, 1.0, 1.0])
+    t = np.array([[0, 1, 2], [1, 3, 2]], dtype=np.int32)
+    for h in (0.1, 0.04, 0.02):  # refine in steps: BAMG limits subdivision
+        x, y, t = remesh(x, y, t, BamgOpts(hmin=h, hmax=h, random=False, nthreads=1))
+    cx, cy = x[t].mean(axis=1), y[t].mean(axis=1)
+    keep = np.ones(len(t), dtype=bool)
+    for hx, hy, r in [(0.3, 0.3, 0.12), (0.7, 0.6, 0.15), (0.3, 0.75, 0.08)]:
+        keep &= (cx - hx) ** 2 + (cy - hy) ** 2 > r ** 2
+    used, t = np.unique(t[keep], return_inverse=True)  # drop orphan vertices
+    x, y = x[used], y[used]
+    x, y = (x + 0.03 * np.sin(2 * np.pi * x) * np.sin(np.pi * y),
+            y + 0.03 * np.sin(np.pi * x) * np.sin(3 * np.pi * y))
+    return x, y, t.reshape(-1, 3).astype(np.int32)
+
+
+def triangle_areas(x, y, t):
+    a, b, c = t[:, 0], t[:, 1], t[:, 2]
+    return 0.5 * ((x[b] - x[a]) * (y[c] - y[a]) - (x[c] - x[a]) * (y[b] - y[a]))
+
+
+# (0.004, 0.004) gives ~63000 vertices: points are then inserted in parallel,
+# which BAMG does for batches of more than 16384 points.
+@pytest.mark.parametrize("hmin,hmax", [(0.015, 0.03), (0.01, 0.015), (0.004, 0.004)])
+def test_results_do_not_depend_on_nthreads(holed_mesh, hmin, hmax):
+    """Remeshing gives the same result for any number of threads."""
+    ref = remesh(*holed_mesh, BamgOpts(hmin=hmin, hmax=hmax, nthreads=1))
+    for nthreads in (2, 3, 0):
+        res = remesh(*holed_mesh, BamgOpts(hmin=hmin, hmax=hmax, nthreads=nthreads))
+        for a, b in zip(ref, res):
+            np.testing.assert_array_equal(a, b)
+
+
+def test_parallel_refinement_gives_valid_mesh(holed_mesh):
+    """A mesh refined with parallel point insertion covers the domain exactly
+    once, uses all its vertices, and has edges of the requested length."""
+    h = 0.004
+    x, y, t = remesh(*holed_mesh, BamgOpts(hmin=h, hmax=h))
+    areas = triangle_areas(x, y, t)
+    assert np.all(areas > 0)
+    np.testing.assert_allclose(areas.sum(), triangle_areas(*holed_mesh).sum(), rtol=1e-9)
+    assert np.array_equal(np.unique(t), np.arange(len(x)))
+    edges, count = np.unique(np.sort(t[:, [0, 1, 1, 2, 2, 0]].reshape(-1, 2), axis=1),
+                             axis=0, return_counts=True)
+    assert count.max() == 2  # no edge shared by three triangles
+    a, b = edges[:, 0], edges[:, 1]
+    length = np.hypot(x[a] - x[b], y[a] - y[b]) / h
+    assert 0.9 < np.median(length) < 1.1
+    assert np.percentile(length, 99) < 1.6
+
+
+def test_negative_nthreads_rejected(basic_mesh):
+    with pytest.raises(RuntimeError, match="nthreads"):
+        remesh(*basic_mesh, BamgOpts(nthreads=-1))

@@ -41,7 +41,8 @@ typedef std::map<std::string, double> BamgOptsData;
     X(splitcorners,      splitcorners)      \
     X(geometricalmetric, geometricalmetric) \
     X(random,            random)            \
-    X(verbose,           verbose)
+    X(verbose,           verbose)           \
+    X(nthreads,          nthreads)
 
 // Copy options into BamgOpts; throws std::invalid_argument on unknown names
 inline void applyOptions(BamgOpts* opts, const BamgOptsData& optsData) {

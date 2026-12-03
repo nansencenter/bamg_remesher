@@ -68,6 +68,9 @@ class BamgOpts:
         Use random point insertion
     verbose : int, default=0
         Verbosity level (0=quiet, higher=more verbose)
+    nthreads : int, default=0
+        Number of threads for the parallel parts of remeshing (0 = all CPUs).
+        Results do not depend on it.
     """
 
     crack: int = 0
@@ -92,6 +95,7 @@ class BamgOpts:
     geometricalmetric: int = 0
     random: bool = True
     verbose: int = 0
+    nthreads: int = 0
 
 
 def remesh(x: np.ndarray,

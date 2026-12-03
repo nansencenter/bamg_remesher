@@ -39,6 +39,22 @@ opts = BamgOpts(hmin=0.1, hmax=0.2)
 x2, y2, t2 = remesh(x0, y0, t0, opts)
 ```
 
+### Threads
+
+Remeshing runs in parallel, by default on all CPUs. Set `nthreads` to use
+fewer, e.g. when several processes remesh at the same time:
+
+```python
+opts = BamgOpts(hmin=0.1, hmax=0.2, nthreads=4)
+```
+
+The result does not depend on `nthreads`. It differs in detail from the mesh
+the original BAMG makes, which inserts new points one at a time in random
+order: here they are inserted in Z-order (along a space-filling curve), in
+separate parts of the domain at the same time. The mesh meets the same
+requirements (edge lengths, angles). Meshes of fewer than ~20 000 vertices
+gain little from threads: their points are inserted sequentially.
+
 ## Testing
 
 Run the comprehensive test suite:

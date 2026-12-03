@@ -6,6 +6,10 @@
 using namespace bamg;
 using namespace std;
 
+/*Note: of the new mesh, only the Vertices and Triangles of bamgmesh_out are
+ * written (bamg_remesher reads nothing else), with the triangles in the order
+ * BAMG made them rather than grouped by subdomain; bamggeom_out and the
+ * metric in bamgopts are left as they are.*/
 int Bamgx(BamgMesh* bamgmesh_out,BamgGeom* bamggeom_out,BamgMesh* bamgmesh_in,BamgGeom* bamggeom_in,BamgOpts* bamgopts){
 
 	/*Bamg options*/
@@ -58,16 +62,11 @@ int Bamgx(BamgMesh* bamgmesh_out,BamgGeom* bamggeom_out,BamgMesh* bamgmesh_in,Ba
 		Mesh Th(maxnbv,Gh,bamgopts);
 
 		//Split corners if requested
-		if(bamgopts->splitcorners) Th.SplitInternalEdgeWithBorderVertices();
+		if(bamgopts->splitcorners) Th.SplitInternalEdgeWithBorderVertices(bamgopts->nthreads);
 
-		//Renumbering
-		Th.TrianglesRenumberBySubDomain();
-
-		//Build output
+		//Build output (see the note at the top)
 		if (verbosity>1) _printf_("   Write Mesh...\n");
-		Th.WriteMesh(bamgmesh_out,bamgopts);
-		if (verbosity>1) _printf_("   Write Geometry...\n");
-		Gh.WriteGeometry(bamggeom_out,bamgopts);
+		Th.WriteVerticesAndTriangles(bamgmesh_out,bamgopts->nthreads);
 
 		//clean up
 	//	delete &Th;
@@ -161,10 +160,7 @@ int Bamgx(BamgMesh* bamgmesh_out,BamgGeom* bamggeom_out,BamgMesh* bamgmesh_in,Ba
 		if (Thr != &BTh) delete Thr;
 
 		//Split corners if requested
-		if(bamgopts->splitcorners) Th.SplitInternalEdgeWithBorderVertices();
-
-		//Renumber by subdomain
-		Th.TrianglesRenumberBySubDomain();
+		if(bamgopts->splitcorners) Th.SplitInternalEdgeWithBorderVertices(bamgopts->nthreads);
 
 		//Smooth vertices
 		if(nbsmooth>0) Th.SmoothingVertex(nbsmooth,bamgopts->omega);
@@ -176,13 +172,9 @@ int Bamgx(BamgMesh* bamgmesh_out,BamgGeom* bamggeom_out,BamgMesh* bamgmesh_in,Ba
 			}
 		}
 
-		//Build output
+		//Build output (see the note at the top)
 		if (verbosity>1) _printf_("   Write Mesh...\n");
-		Th.WriteMesh(bamgmesh_out,bamgopts);
-		if (verbosity>1) _printf_("   Write Geometry...\n");
-		Th.Gh.WriteGeometry(bamggeom_out,bamgopts);
-		if (verbosity>1) _printf_("   Write Metric...\n");
-		BTh.WriteMetric(bamgopts);
+		Th.WriteVerticesAndTriangles(bamgmesh_out,bamgopts->nthreads);
 
 		/*clean up*/
 		delete &Th;
